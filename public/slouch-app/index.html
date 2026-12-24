@@ -71,6 +71,14 @@
       </aside>
     </section>
 
+    <!-- Live signals, compared with the calibrated position -->
+    <section class="tiles" aria-label="Live signals">
+      <div class="tile"><div class="aside-label">Screen distance</div><div class="aside-value" id="tileDistance">—</div></div>
+      <div class="tile"><div class="aside-label">Shoulders</div><div class="aside-value" id="tileLean">—</div></div>
+      <div class="tile"><div class="aside-label">Same position</div><div class="aside-value" id="tileStill">—</div></div>
+      <div class="tile"><div class="aside-label">Since break</div><div class="aside-value" id="tileSitting">—</div></div>
+    </section>
+
 
     <div class="controls">
       <!-- Three buttons in one row -->
@@ -103,7 +111,7 @@
       <!-- Timers card with Beep in the corner -->
       <div class="timers-card row-full">
         <div class="timers-header">
-          <span class="timers-title">Timers (seconds)</span>
+          <span class="timers-title">Timers</span>
 
           <!-- Compact Beep toggle -->
           <label class="beep-toggle" title="Sound a short beep on alerts">
@@ -114,13 +122,18 @@
 
         <div class="timers-grid">
           <div class="timer-box">
-            <label for="hold">Slouch</label>
+            <label for="hold">Slouch (sec)</label>
             <input id="hold" type="number" step="1" min="5" max="300" value="30">
           </div>
 
           <div class="timer-box">
-            <label for="yawHold">Head Direction</label>
+            <label for="yawHold">Head turn (sec)</label>
             <input id="yawHold" type="number" step="1" min="5" max="300" value="30">
+          </div>
+
+          <div class="timer-box">
+            <label for="breakEvery">Break (min)</label>
+            <input id="breakEvery" type="number" step="5" min="5" max="180" value="45">
           </div>
         </div>
       </div>
@@ -135,6 +148,25 @@
 </div>
 
 
+
+<!-- Today's totals -->
+<section class="panel day-panel" aria-labelledby="dayTitle">
+  <div class="day-header">
+    <h2 id="dayTitle">Today</h2>
+    <button id="clearDay" type="button" class="badge ghost">Clear today</button>
+  </div>
+  <dl class="day-stats">
+    <div><dt>Upright</dt><dd id="dayUpright">—</dd></div>
+    <div><dt>Too close</dt><dd id="dayClose">—</dd></div>
+    <div><dt>Leaning</dt><dd id="dayLean">—</dd></div>
+    <div><dt>Breaks</dt><dd id="dayBreaks">0</dd></div>
+    <div><dt>Position changes</dt><dd id="dayShifts">—</dd></div>
+    <div><dt>Upright vs. start of day</dt><dd id="dayDrift">—</dd></div>
+  </dl>
+  <div id="dayTimeline" class="day-timeline" role="img" aria-label="No data yet"></div>
+  <p id="dayRange" class="day-note"></p>
+  <p class="day-note">Only these totals are saved, in this browser, and they are replaced each day.</p>
+</section>
 
   <!-- Hidden video used to carry the status-only canvas into PiP -->
   <video id="pipVideo" playsinline muted style="display:none;"></video>

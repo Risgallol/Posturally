@@ -20,7 +20,7 @@ const privacyFeatures = [
   {
     icon: Eye,
     title: "Privacy by Design",
-    description: "Posturally is built with privacy at its core. Frames are analyzed in real time, nothing is stored, uploaded, or shared—what your camera sees stays with you."
+    description: "Posturally is built with privacy at its core. Frames are analyzed in real time and never stored, uploaded, or shared. Only today's totals, such as time upright, are kept in your browser, and you can clear them anytime."
   },
   {
     icon: Shield,

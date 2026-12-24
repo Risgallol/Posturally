@@ -6,6 +6,7 @@ import {
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest";
 
 import { createPipOverlay } from "./pip-overlay.js?v=2025-08-26a";
+import { createInsights } from "./js/insights.js";
 
 
 /* --------- DOM --------- */
@@ -55,6 +56,10 @@ const pipOverlay = createPipOverlay({
 });
 window.pipOverlay = pipOverlay;
 
+const insights = createInsights({
+  onBreakDue: () => { if (els.beep?.checked) beep(); }
+});
+
 /* --------- Canvas / Audio --------- */
 const ctx = els.overlay.getContext("2d");
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -72,6 +77,7 @@ const THRESH_MAX = 1.50;
 
 // Performance
 const DETECT_FPS = 12;
+const LOST_MS = 1500; // no pose for this long = nobody in view
 const DETECT_INTERVAL = 1000 / DETECT_FPS;
 
 
@@ -97,6 +103,7 @@ let yawHoldDir = "CENTER";
 let yawHoldStart = null;
 
 let lastDetectTs = 0;
+let lastPoseTs = 0;
 
 
 /* --------- Wake Lock --------- */
@@ -113,7 +120,9 @@ function setCameraOffUI() {
 
 function setStatus(msg) { if (els.statusMsg) els.statusMsg.innerHTML = msg; }
 
+let breakDue = false;
 function runningHint() {
+  if (breakDue) return "<b>Time for a break</b><br>Stand up and step away for a minute or more to reset the timer.";
   return "<b>Running</b><br>Click <b>Keep active</b> to open the mini window.<br>Keep this <b>Posturally</b> tab open for background monitoring.";
 }
 
@@ -224,6 +233,9 @@ async function startCam() {
     yawHoldDir = "CENTER";
     yawHoldStart = null;
 
+    breakDue = false;
+    insights.cameraStarted();
+
     // Clear sidebar values
     setCameraOffUI();
 
@@ -250,6 +262,7 @@ function stopCam() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   if (ctx) ctx.clearRect(0, 0, els.overlay.width, els.overlay.height);
   els.cam.srcObject = null;
+  insights.cameraStopped();
 
   setToggleUI(false);
   setStatus("Camera stopped — click Start Camera to begin again.");
@@ -286,6 +299,7 @@ if (keepActiveBtn && pipCarrierVideo) {
 function startCalibration() {
   if (!isCameraOn) return;
   calibrating = true;
+  insights.startCalibration();
   calibSamples = [];
   calibCount = 0;
   baselineMetric = null;
@@ -321,7 +335,12 @@ async function loop() {
 
   // --- Pose / Score (slouch) ---
   let slouchIndex = null;
+  let slouching = null; // null = not judged in this frame
+  const poseLms = poseRes?.landmarks?.[0];
+  const faceLms = faceRes?.faceLandmarks?.[0];
+  const aspect = (els.cam.videoWidth / els.cam.videoHeight) || 4 / 3;
   if (poseRes?.landmarks?.length) {
+    lastPoseTs = now;
     const lm = poseRes.landmarks[0];
     const nose = px(lm[0]);
     const lSh  = px(lm[11]);
@@ -334,10 +353,12 @@ async function loop() {
       if (valid) {
         calibSamples.push(metric);
         calibCount++;
+        insights.addCalibrationFrame(poseLms, faceLms, aspect);
         setStatus(`Calibrating… ${calibCount}/${CALIB_FRAMES}`);
         if (calibCount >= CALIB_FRAMES) {
           baselineMetric = calibSamples.reduce((a,b)=>a+b,0)/calibSamples.length;
           calibrating = false;
+          insights.finishCalibration();
           calibSamples = [];
           calibCount = 0;
           setStatus(runningHint());
@@ -364,6 +385,7 @@ async function loop() {
 
       // In slouch zone?
       const isSlouching = (slouchIndex != null) && (slouchIndex > threshold);
+      if (slouchIndex != null) slouching = isSlouching;
 
       if (isSlouching) {
         if (!slouchStart) { slouchStart = performance.now(); slouchEpisodeAlerted = false; }
@@ -395,6 +417,13 @@ async function loop() {
     if (baselineMetric == null && !calibrating) {
       setStatus("No person detected — click Start and allow camera access");
     }
+    // Nobody in view: stop timing the last slouch. Single missed frames are ignored.
+    if (now - lastPoseTs > LOST_MS) {
+      slouchStart = null;
+      slouchEpisodeAlerted = false;
+      if (els.postureMsg)   els.postureMsg.textContent = "—";
+      if (els.postureScore) els.postureScore.textContent = "—";
+    }
   }
 
   // --- Face / Direction ---
@@ -425,7 +454,10 @@ async function loop() {
     }
   } else {
     if (els.directionMsg) els.directionMsg.textContent = "—";
+    yawHoldDir = "CENTER"; yawHoldStart = null;
   }
+
+  ({ breakDue } = insights.frame(now, { pose: poseLms, face: faceLms, aspect, slouching }));
 
   rafId = requestAnimationFrame(loop);
 }
